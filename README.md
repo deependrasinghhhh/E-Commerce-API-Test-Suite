@@ -42,33 +42,25 @@ sequenceDiagram
     API-->>Runner: 200 OK (verifies orderId, cartId, items, totalAmount)
 ```
 
-## Authoritative JUnit XML Coverage
+## Test Coverage
 
-Counts below are taken directly from the generated JUnit XML reports (`reports/*-junit.xml`), alongside execution metrics from the local `npm run report` run on `2026-11-29` against `http://localhost:3000`:
+**93 assertions executed across 27 requests (Newman), 0 failed** (`23` distinct requests across `3` collections, measured in local `npm run report` run on `2026-11-29` against `http://localhost:3000`):
 
-| Collection | Distinct Requests | Executed Requests (`<testsuites tests>`) | JUnit `<testcase>` Count | Executed Assertions (Newman CLI) | Failures / Errors | JUnit Request Time *(from local run on 2026-11-29)* | Newman Run Duration *(from local run on 2026-11-29)* |
+| Collection | Distinct Requests | Iterations | Executed Requests | Assertions Executed (Newman) | Passed | Failed | Run Duration *(from local run on 2026-11-29)* |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `01-auth-catalog` | 11 | 11 | 36 | 36 | 0 / 0 | 0.169 s | 1188 ms |
-| `02-cart-order-e2e` | 11 | 11 | 37 | 37 | 0 / 0 | 0.208 s | 1216 ms |
-| `03-login-matrix` *(CSV x5)* | 1 | 5 | 12* | 20 | 0 / 0 | 0.170 s | 527 ms |
-| **Total** | **23** | **27** | **85** | **93** | **0 / 0** | **0.547 s** | **2931 ms** |
+| `01-auth-catalog` | 11 | 1 | 11 | 36 | 36 | 0 | 1188 ms |
+| `02-cart-order-e2e` | 11 | 1 | 11 | 37 | 37 | 0 | 1216 ms |
+| `03-login-matrix` *(CSV x5)* | 1 | 5 | 5 | 20 | 20 | 0 | 527 ms |
+| **Total** | **23** | **7** | **27** | **93** | **93** | **0** | **2931 ms** |
 
-*\*`03-login-matrix-junit.xml` executes 5 iterations (4 assertions each = 20 executed assertions in Newman CLI) and deduplicates the 2 identically named collection-level `<testcase>` entries across iterations, yielding 12 `<testcase>` elements.*
-
-*Note: Generated HTML dashboard (`reports/02-cart-order-e2e.html`) was also visually inspected in Chrome (`11` requests, `37` assertions, `0` failed tests).*
+*Note: Each run exports HTML (`newman-reporter-htmlextra`) and JUnit XML reports to `reports/` (which GitHub Actions uploads as the `newman-reports` artifact). The generated `reports/02-cart-order-e2e.html` dashboard was also inspected in Chrome (`11` requests, `37` assertions, `0` failed tests).*
 
 ### Covered Rules & Contracts
 
-- **Authentication & JWT Guards**: `200` profile without `passwordHash`; `401` on missing, malformed, and pre-signed expired JWT (`test-data/expired-token.txt`); `400` on empty login fields; uniform `401` message (`"Invalid email or password"`) on wrong password, unknown user, and SQL-injection payload (`test-data/login-matrix.csv`).
+- **Authentication & JWT Guards**: `200` profile without `passwordHash`; `401` on missing, malformed, and pre-signed expired JWT (`test-data/expired-token.txt`); `400` on empty login fields; uniform `401` message (`"Invalid email or password"`) across wrong password, unknown user, and SQL-injection scenarios in `test-data/login-matrix.csv` (`5` scenarios).
 - **Catalog & HTTP Semantics**: Exact seeded counts (`10` total products across `electronics` and `accessories`, `3` of `5` filtered electronics items), `404` on unknown product, `405` with `Allow: GET` on unsupported `/products` methods.
 - **Cart, Order & Ownership**: Chained collection variables (`token`, `secondaryToken`, `productId`, `price`, `cartId`, `orderId`), integer-cent price arithmetic, `400` on `quantity <= 0`, `404` on unknown product, `403` when accessing another user's cart.
-- **Global Guards & Schemas**: Collection-level `5xx` failure guard and configurable `< 500 ms` SLA (`maxResponseTimeMs`), plus Ajv contract validation against `schemas/product.schema.json` and `schemas/cart.schema.json`.
-
-## Resume Bullets
-
-- Built an in-memory Express 5 mock e-commerce API across 10 endpoints (`auth`, `products`, `carts`, `orders`, `health`) with bcryptjs/JWT authentication, ownership enforcement (`403`), and integer-cent pricing.
-- Engineered 3 Postman v2.1 collections via Newman covering 23 distinct requests (27 executed) with 85 JUnit XML `<testcase>` checks (93 executed assertions, 0 failures), Ajv draft-07 schema validation (`2` schemas), a 5-case CSV login matrix, and a `< 500 ms` latency SLA.
-- Automated GitHub Actions CI on Node.js 22 with `wait-on` `/health` gating and `npm run report` (`0.547 s` JUnit XML request time / `2931 ms` local runner duration on 2026-11-29), uploading 6 HTML (`htmlextra`) and JUnit XML report artifacts per run.
+- **Global Guards & Ajv Schemas**: Collection-level `5xx` failure guard and configurable `< 500 ms` latency SLA (`maxResponseTimeMs`), plus Ajv draft-07 schema validation against `schemas/product.schema.json` and `schemas/cart.schema.json` (`2` schemas).
 
 ## Local Usage
 
