@@ -1,0 +1,40 @@
+name: API Test Suite CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  newman-api-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js from .nvmrc
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start mock API and run Newman suites
+        run: |
+          node mock-api/server.js &
+          MOCK_PID=$!
+          trap "kill $MOCK_PID 2>/dev/null || true" EXIT
+          npx wait-on http-get://localhost:3000/health -t 30000
+          npm run report
+
+      - name: Upload HTML and JUnit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-reports
+          path: reports/
+          if-no-files-found: error
