@@ -4,7 +4,12 @@
   "private": true,
   "description": "E-Commerce API Test Suite with Express mock API, Postman/Newman collections, Ajv schema validation, and GitHub Actions CI",
   "scripts": {
-    "mock": "node mock-api/server.js"
+    "mock": "node mock-api/server.js",
+    "test:auth": "newman run collections/01-auth-catalog.postman_collection.json -e environments/local.postman_environment.json -r cli,junit,htmlextra --reporter-junit-export reports/01-auth-catalog-junit.xml --reporter-htmlextra-export reports/01-auth-catalog.html",
+    "test:e2e": "newman run collections/02-cart-order-e2e.postman_collection.json -e environments/local.postman_environment.json -r cli,junit,htmlextra --reporter-junit-export reports/02-cart-order-e2e-junit.xml --reporter-htmlextra-export reports/02-cart-order-e2e.html",
+    "test:matrix": "newman run collections/03-login-matrix.postman_collection.json -e environments/local.postman_environment.json -d test-data/login-matrix.csv -r cli,junit,htmlextra --reporter-junit-export reports/03-login-matrix-junit.xml --reporter-htmlextra-export reports/03-login-matrix.html",
+    "test": "npm run test:auth && npm run test:e2e && npm run test:matrix",
+    "report": "node -e \"require('fs').rmSync('reports',{recursive:true,force:true});require('fs').mkdirSync('reports',{recursive:true});\" && npm test"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -14,6 +19,7 @@
   "devDependencies": {
     "ajv": "^8.20.0",
     "newman": "^6.2.3",
-    "newman-reporter-htmlextra": "^1.23.1"
+    "newman-reporter-htmlextra": "^1.23.1",
+    "wait-on": "^9.5.1"
   }
 }
