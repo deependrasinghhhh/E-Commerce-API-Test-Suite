@@ -1,0 +1,101 @@
+{
+  "info": {
+    "name": "03 - Data-Driven Login Matrix",
+    "description": "Data-driven POST /auth/login suite powered by test-data/login-matrix.csv.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "loginPayload",
+      "value": "{}",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('Response status is not 5xx', function () {",
+          "  pm.expect(pm.response.code, 'Unexpected 5xx server error').to.be.below(500);",
+          "});",
+          "",
+          "pm.test('Response time is under configured SLA', function () {",
+          "  const maxMs = Number(pm.environment.get('maxResponseTimeMs')) || 500;",
+          "  pm.expect(pm.response.responseTime).to.be.below(maxMs);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "POST /auth/login - {{caseName}}",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const payload = {",
+              "  email: pm.iterationData.get('email') || '',",
+              "  password: pm.iterationData.get('password') || '',",
+              "};",
+              "pm.collectionVariables.set('loginPayload', JSON.stringify(payload));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const expectedStatus = Number(pm.iterationData.get('expectedStatus'));",
+              "const expectedError = pm.iterationData.get('expectedError') || '';",
+              "const caseName = pm.iterationData.get('caseName');",
+              "",
+              "pm.test('Status matches expectedStatus (' + expectedStatus + ') for ' + caseName, function () {",
+              "  pm.response.to.have.status(expectedStatus);",
+              "});",
+              "",
+              "pm.test('Response contract matches expected outcome for ' + caseName, function () {",
+              "  const body = pm.response.json();",
+              "  if (expectedStatus === 200) {",
+              "    pm.expect(body.token).to.be.a('string').and.not.be.empty;",
+              "    pm.expect(body.user.email).to.eql(pm.iterationData.get('email'));",
+              "  } else {",
+              "    pm.expect(body.error).to.eql(expectedError);",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{{loginPayload}}"
+        }
+      },
+      "response": []
+    }
+  ]
+}

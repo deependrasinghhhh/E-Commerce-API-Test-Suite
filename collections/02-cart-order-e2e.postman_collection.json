@@ -1,0 +1,593 @@
+{
+  "info": {
+    "name": "02 - Cart & Order E2E",
+    "description": "End-to-end chained flow capturing token, productId, price, cartId, and orderId with negative & ownership checks.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "secondaryToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "productId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "price",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "cartId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "productSchema",
+      "value": "{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"title\":\"Product\",\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"sku\",\"name\",\"category\",\"price\",\"stock\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1},\"sku\":{\"type\":\"string\",\"minLength\":1},\"name\":{\"type\":\"string\",\"minLength\":1},\"category\":{\"type\":\"string\",\"enum\":[\"electronics\",\"accessories\"]},\"price\":{\"type\":\"integer\",\"minimum\":0},\"stock\":{\"type\":\"integer\",\"minimum\":0}}}",
+      "type": "string"
+    },
+    {
+      "key": "cartSchema",
+      "value": "{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"title\":\"Cart\",\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"userId\",\"items\",\"subtotal\",\"totalItems\",\"createdAt\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1},\"userId\":{\"type\":\"string\",\"minLength\":1},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"productId\",\"name\",\"unitPrice\",\"quantity\",\"lineTotal\"],\"properties\":{\"productId\":{\"type\":\"string\",\"minLength\":1},\"name\":{\"type\":\"string\",\"minLength\":1},\"unitPrice\":{\"type\":\"integer\",\"minimum\":0},\"quantity\":{\"type\":\"integer\",\"minimum\":1},\"lineTotal\":{\"type\":\"integer\",\"minimum\":0}}}},\"subtotal\":{\"type\":\"integer\",\"minimum\":0},\"totalItems\":{\"type\":\"integer\",\"minimum\":0},\"createdAt\":{\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}T\\\\d{2}:\\\\d{2}:\\\\d{2}(\\\\.\\\\d+)?Z$\"}}}",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('Response status is not 5xx', function () {",
+          "  pm.expect(pm.response.code, 'Unexpected 5xx server error').to.be.below(500);",
+          "});",
+          "",
+          "pm.test('Response time is under configured SLA', function () {",
+          "  const maxMs = Number(pm.environment.get('maxResponseTimeMs')) || 500;",
+          "  pm.expect(pm.response.responseTime).to.be.below(maxMs);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "POST /auth/login - Capture Primary Token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Primary login succeeds and captures token', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.token).to.be.a('string').and.not.be.empty;",
+              "  pm.expect(body.user.id).to.eql('u-1');",
+              "  pm.collectionVariables.set('token', body.token);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"alice@mockshop.test\",\n  \"password\": \"Password123!\"\n}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "POST /auth/login - Capture Secondary User Token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Secondary user login succeeds and captures secondaryToken', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.token).to.be.a('string').and.not.be.empty;",
+              "  pm.expect(body.user.id).to.eql('u-2');",
+              "  pm.collectionVariables.set('secondaryToken', body.token);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"bob@mockshop.test\",\n  \"password\": \"Password123!\"\n}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GET /products - Capture productId and Integer Price",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns exact 2 products and captures productId & integer price', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.items).to.have.lengthOf(2);",
+              "  const first = body.items[0];",
+              "  pm.expect(first.price).to.be.a('number').and.satisfy(Number.isInteger);",
+              "  pm.collectionVariables.set('productId', first.id);",
+              "  pm.collectionVariables.set('price', String(first.price));",
+              "});",
+              "",
+              "pm.test('Captured product matches product.schema.json', function () {",
+              "  const Ajv = require('ajv');",
+              "  const ajv = new Ajv({ allErrors: true });",
+              "  const validate = ajv.compile(JSON.parse(pm.collectionVariables.get('productSchema')));",
+              "  const valid = validate(pm.response.json().items[0]);",
+              "  pm.expect(valid, ajv.errorsText(validate.errors)).to.be.true;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/products?limit=2&skip=0",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "products"
+          ],
+          "query": [
+            {
+              "key": "limit",
+              "value": "2"
+            },
+            {
+              "key": "skip",
+              "value": "0"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "POST /carts - Create Cart & Capture cartId",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Creates empty cart with 201 and captures cartId', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.id).to.be.a('string').and.not.be.empty;",
+              "  pm.expect(body.items).to.have.lengthOf(0);",
+              "  pm.expect(body.subtotal).to.eql(0);",
+              "  pm.collectionVariables.set('cartId', body.id);",
+              "});",
+              "",
+              "pm.test('Created cart matches cart.schema.json', function () {",
+              "  const Ajv = require('ajv');",
+              "  const ajv = new Ajv({ allErrors: true });",
+              "  const validate = ajv.compile(JSON.parse(pm.collectionVariables.get('cartSchema')));",
+              "  const valid = validate(pm.response.json());",
+              "  pm.expect(valid, ajv.errorsText(validate.errors)).to.be.true;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/carts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "carts"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "POST /carts/{{cartId}}/items - Quantity Zero Returns 400",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Quantity of zero returns 400', function () {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(pm.response.json().error).to.eql('Quantity must be greater than zero');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/carts/{{cartId}}/items",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "carts",
+            "{{cartId}}",
+            "items"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 0\n}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "POST /carts/{{cartId}}/items - Unknown Product Returns 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Unknown product returns 404', function () {",
+              "  pm.response.to.have.status(404);",
+              "  pm.expect(pm.response.json().error).to.eql('Product not found');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/carts/{{cartId}}/items",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "carts",
+            "{{cartId}}",
+            "items"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"productId\": \"prod-unknown\",\n  \"quantity\": 1\n}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "POST /carts/{{cartId}}/items - Add Quantity 2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Adds item to cart and computes exact integer-cent subtotal', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  const unitPrice = Number(pm.collectionVariables.get('price'));",
+              "  pm.expect(body.totalItems).to.eql(2);",
+              "  pm.expect(body.subtotal).to.eql(unitPrice * 2);",
+              "  pm.expect(body.items).to.have.lengthOf(1);",
+              "  pm.expect(body.items[0].lineTotal).to.eql(unitPrice * 2);",
+              "});",
+              "",
+              "pm.test('Updated cart matches cart.schema.json', function () {",
+              "  const Ajv = require('ajv');",
+              "  const ajv = new Ajv({ allErrors: true });",
+              "  const validate = ajv.compile(JSON.parse(pm.collectionVariables.get('cartSchema')));",
+              "  const valid = validate(pm.response.json());",
+              "  pm.expect(valid, ajv.errorsText(validate.errors)).to.be.true;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/carts/{{cartId}}/items",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "carts",
+            "{{cartId}}",
+            "items"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 2\n}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GET /carts/{{cartId}} - Retrieve Cart As Owner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Owner retrieves cart with 200 and matching line item', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.id).to.eql(pm.collectionVariables.get('cartId'));",
+              "  pm.expect(body.items[0].productId).to.eql(pm.collectionVariables.get('productId'));",
+              "});",
+              "",
+              "pm.test('Retrieved cart matches cart.schema.json', function () {",
+              "  const Ajv = require('ajv');",
+              "  const ajv = new Ajv({ allErrors: true });",
+              "  const validate = ajv.compile(JSON.parse(pm.collectionVariables.get('cartSchema')));",
+              "  const valid = validate(pm.response.json());",
+              "  pm.expect(valid, ajv.errorsText(validate.errors)).to.be.true;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/carts/{{cartId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "carts",
+            "{{cartId}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GET /carts/{{cartId}} - Secondary User Access Returns 403",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Another user reading cart returns 403 Forbidden', function () {",
+              "  pm.response.to.have.status(403);",
+              "  pm.expect(pm.response.json().error).to.eql(\"Forbidden: cannot access another user's cart\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{secondaryToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/carts/{{cartId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "carts",
+            "{{cartId}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "POST /orders - Checkout Cart & Capture orderId",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Creates order with 201 and exact integer-cent totalAmount', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const body = pm.response.json();",
+              "  const unitPrice = Number(pm.collectionVariables.get('price'));",
+              "  pm.expect(body.id).to.be.a('string').and.not.be.empty;",
+              "  pm.expect(body.status).to.eql('confirmed');",
+              "  pm.expect(body.totalAmount).to.eql(unitPrice * 2);",
+              "  pm.collectionVariables.set('orderId', body.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/orders",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "orders"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cartId\": \"{{cartId}}\"\n}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GET /orders/{{orderId}} - Verify Created Order",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns created order matching cartId and exact integer totalAmount', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  const unitPrice = Number(pm.collectionVariables.get('price'));",
+              "  pm.expect(body.id).to.eql(pm.collectionVariables.get('orderId'));",
+              "  pm.expect(body.cartId).to.eql(pm.collectionVariables.get('cartId'));",
+              "  pm.expect(body.items).to.have.lengthOf(1);",
+              "  pm.expect(body.totalAmount).to.eql(unitPrice * 2);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/orders/{{orderId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "orders",
+            "{{orderId}}"
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}
