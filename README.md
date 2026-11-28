@@ -42,16 +42,20 @@ sequenceDiagram
     API-->>Runner: 200 OK (verifies orderId, cartId, items, totalAmount)
 ```
 
-## Measured Test Coverage
+## Authoritative JUnit XML Coverage
 
-All counts below come directly from running `npm run report` against `http://localhost:3000`:
+Counts below are taken directly from the generated JUnit XML reports (`reports/*-junit.xml`), alongside execution metrics from the local `npm run report` run on `2026-11-29` against `http://localhost:3000`:
 
-| Collection | Distinct Requests | Iterations | Executed Requests | Assertions Executed | Passed | Failed | Run Duration | Avg / Max Latency |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `01-auth-catalog` | 11 | 1 | 11 | 36 | 36 | 0 | 1188 ms | 15 ms / 104 ms |
-| `02-cart-order-e2e` | 11 | 1 | 11 | 37 | 37 | 0 | 1216 ms | 18 ms / 100 ms |
-| `03-login-matrix` *(CSV x5)* | 1 | 5 | 5 | 20 | 20 | 0 | 527 ms | 34 ms / 88 ms |
-| **Total** | **23** | **7** | **27** | **93** | **93** | **0** | **2931 ms** | **max 104 ms** |
+| Collection | Distinct Requests | Executed Requests (`<testsuites tests>`) | JUnit `<testcase>` Count | Executed Assertions (Newman CLI) | Failures / Errors | JUnit Request Time *(from local run on 2026-11-29)* | Newman Run Duration *(from local run on 2026-11-29)* |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `01-auth-catalog` | 11 | 11 | 36 | 36 | 0 / 0 | 0.169 s | 1188 ms |
+| `02-cart-order-e2e` | 11 | 11 | 37 | 37 | 0 / 0 | 0.208 s | 1216 ms |
+| `03-login-matrix` *(CSV x5)* | 1 | 5 | 12* | 20 | 0 / 0 | 0.170 s | 527 ms |
+| **Total** | **23** | **27** | **85** | **93** | **0 / 0** | **0.547 s** | **2931 ms** |
+
+*\*`03-login-matrix-junit.xml` executes 5 iterations (4 assertions each = 20 executed assertions in Newman CLI) and deduplicates the 2 identically named collection-level `<testcase>` entries across iterations, yielding 12 `<testcase>` elements.*
+
+*Note: Generated HTML dashboard (`reports/02-cart-order-e2e.html`) was also visually inspected in Chrome (`11` requests, `37` assertions, `0` failed tests).*
 
 ### Covered Rules & Contracts
 
@@ -62,9 +66,9 @@ All counts below come directly from running `npm run report` against `http://loc
 
 ## Resume Bullets
 
-- Built an in-memory Express 5 mock e-commerce API across 10 endpoints (`auth`, `products`, `carts`, `orders`, `health`) with bcryptjs/JWT authentication, RBAC ownership enforcement (`403`), and integer-cent pricing to prevent floating-point drift.
-- Engineered 3 Postman v2.1 test suites via Newman covering 23 distinct requests (27 executed) and 93 assertions with 100% pass rate, combining a 5-case CSV login matrix, Ajv draft-07 schema checks (`2` schemas), and a `< 500 ms` latency SLA (max observed `104 ms`).
-- Automated CI execution in GitHub Actions on Node.js 22 using `wait-on` health gating and `npm run report` (`2931 ms` combined Newman runtime), publishing 6 HTML (`htmlextra`) and JUnit XML report artifacts per run.
+- Built an in-memory Express 5 mock e-commerce API across 10 endpoints (`auth`, `products`, `carts`, `orders`, `health`) with bcryptjs/JWT authentication, ownership enforcement (`403`), and integer-cent pricing.
+- Engineered 3 Postman v2.1 collections via Newman covering 23 distinct requests (27 executed) with 85 JUnit XML `<testcase>` checks (93 executed assertions, 0 failures), Ajv draft-07 schema validation (`2` schemas), a 5-case CSV login matrix, and a `< 500 ms` latency SLA.
+- Automated GitHub Actions CI on Node.js 22 with `wait-on` `/health` gating and `npm run report` (`0.547 s` JUnit XML request time / `2931 ms` local runner duration on 2026-11-29), uploading 6 HTML (`htmlextra`) and JUnit XML report artifacts per run.
 
 ## Local Usage
 
