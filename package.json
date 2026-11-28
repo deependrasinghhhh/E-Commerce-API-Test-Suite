@@ -1,0 +1,14 @@
+{
+  "name": "ecommerce-api-test-suite",
+  "version": "1.0.0",
+  "private": true,
+  "description": "E-Commerce API Test Suite with Express mock API, Postman/Newman collections, Ajv schema validation, and GitHub Actions CI",
+  "scripts": {
+    "mock": "node mock-api/server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3"
+  }
+}
