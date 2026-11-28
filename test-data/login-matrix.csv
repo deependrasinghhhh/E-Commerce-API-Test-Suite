@@ -1,0 +1,6 @@
+caseName,email,password,expectedStatus,expectedError
+valid_login,alice@mockshop.test,Password123!,200,
+wrong_password,alice@mockshop.test,WrongPass999!,401,Invalid email or password
+unknown_user,nobody@mockshop.test,Password123!,401,Invalid email or password
+empty_fields,,,400,Email and password are required
+sql_injection,' OR '1'='1,anything,401,Invalid email or password

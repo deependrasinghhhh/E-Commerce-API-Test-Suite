@@ -1,0 +1,494 @@
+{
+  "info": {
+    "name": "01 - Auth & Product Catalog",
+    "description": "Health, JWT authentication guards, catalog filtering/pagination, and method/not-found rules.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "expiredToken",
+      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1LTEiLCJlbWFpbCI6ImFsaWNlQG1vY2tzaG9wLnRlc3QiLCJuYW1lIjoiQWxpY2UgTWVyY2VyIiwicm9sZSI6ImN1c3RvbWVyIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDAwNjB9.70fFK5_q9UWgYY4080E3VDQmnJHw8EgbTuPfCXwNnaQ",
+      "type": "string"
+    },
+    {
+      "key": "productSchema",
+      "value": "{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"title\":\"Product\",\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"sku\",\"name\",\"category\",\"price\",\"stock\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1},\"sku\":{\"type\":\"string\",\"minLength\":1},\"name\":{\"type\":\"string\",\"minLength\":1},\"category\":{\"type\":\"string\",\"enum\":[\"electronics\",\"accessories\"]},\"price\":{\"type\":\"integer\",\"minimum\":0},\"stock\":{\"type\":\"integer\",\"minimum\":0}}}",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('Response status is not 5xx', function () {",
+          "  pm.expect(pm.response.code, 'Unexpected 5xx server error').to.be.below(500);",
+          "});",
+          "",
+          "pm.test('Response time is under configured SLA', function () {",
+          "  const maxMs = Number(pm.environment.get('maxResponseTimeMs')) || 500;",
+          "  pm.expect(pm.response.responseTime).to.be.below(maxMs);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "GET /health - Service Health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Health check returns 200 with ok status', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.status).to.eql('ok');",
+              "  pm.expect(body.uptime).to.be.a('number');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "POST /auth/login - Valid Primary User",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login succeeds with 200 and returns JWT', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.token).to.be.a('string').and.not.be.empty;",
+              "  pm.expect(body.user.email).to.eql('alice@mockshop.test');",
+              "  pm.expect(body.user).to.not.have.property('passwordHash');",
+              "  pm.collectionVariables.set('token', body.token);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"alice@mockshop.test\",\n  \"password\": \"Password123!\"\n}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GET /auth/me - Valid Token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns authenticated user profile without passwordHash', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.id).to.eql('u-1');",
+              "  pm.expect(body.email).to.eql('alice@mockshop.test');",
+              "  pm.expect(body.role).to.eql('customer');",
+              "  pm.expect(body).to.not.have.property('passwordHash');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "me"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GET /auth/me - Missing Token Returns 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Missing token returns 401', function () {",
+              "  pm.response.to.have.status(401);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.error).to.eql('Authentication required');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/auth/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "me"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GET /auth/me - Malformed Token Returns 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Malformed token returns 401', function () {",
+              "  pm.response.to.have.status(401);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.error).to.eql('Invalid or expired token');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer not.a.valid.jwt.token"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "me"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GET /auth/me - Expired Pre-Signed Token Returns 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expired token returns 401', function () {",
+              "  pm.response.to.have.status(401);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.error).to.eql('Invalid or expired token');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{expiredToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "me"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GET /products - Default Seeded Catalog (Exact 10)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns 200 with exact seeded total of 10 products', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.total).to.eql(10);",
+              "  pm.expect(body.items).to.have.lengthOf(10);",
+              "  pm.expect(body.limit).to.eql(10);",
+              "  pm.expect(body.skip).to.eql(0);",
+              "});",
+              "",
+              "pm.test('All catalog items match product.schema.json', function () {",
+              "  const Ajv = require('ajv');",
+              "  const ajv = new Ajv({ allErrors: true });",
+              "  const validate = ajv.compile(JSON.parse(pm.collectionVariables.get('productSchema')));",
+              "  const { items } = pm.response.json();",
+              "  items.forEach((item, idx) => {",
+              "    const valid = validate(item);",
+              "    pm.expect(valid, 'Item ' + idx + ': ' + ajv.errorsText(validate.errors)).to.be.true;",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/products",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "products"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GET /products - Filter Electronics With Pagination (Exact 3 of 5)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns exact 3 electronics items from total 5 starting at prod-2', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.total).to.eql(5);",
+              "  pm.expect(body.limit).to.eql(3);",
+              "  pm.expect(body.skip).to.eql(1);",
+              "  pm.expect(body.items).to.have.lengthOf(3);",
+              "  pm.expect(body.items.map((p) => p.id)).to.eql(['prod-2', 'prod-3', 'prod-4']);",
+              "  body.items.forEach((p) => pm.expect(p.category).to.eql('electronics'));",
+              "});",
+              "",
+              "pm.test('Filtered products match product.schema.json', function () {",
+              "  const Ajv = require('ajv');",
+              "  const ajv = new Ajv({ allErrors: true });",
+              "  const validate = ajv.compile(JSON.parse(pm.collectionVariables.get('productSchema')));",
+              "  const { items } = pm.response.json();",
+              "  items.forEach((item, idx) => {",
+              "    const valid = validate(item);",
+              "    pm.expect(valid, 'Item ' + idx + ': ' + ajv.errorsText(validate.errors)).to.be.true;",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/products?category=electronics&limit=3&skip=1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "products"
+          ],
+          "query": [
+            {
+              "key": "category",
+              "value": "electronics"
+            },
+            {
+              "key": "limit",
+              "value": "3"
+            },
+            {
+              "key": "skip",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GET /products/prod-1 - Single Product Detail",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns 200 with prod-1 details in integer cents', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.id).to.eql('prod-1');",
+              "  pm.expect(body.price).to.eql(12900);",
+              "});",
+              "",
+              "pm.test('Product detail matches product.schema.json', function () {",
+              "  const Ajv = require('ajv');",
+              "  const ajv = new Ajv({ allErrors: true });",
+              "  const validate = ajv.compile(JSON.parse(pm.collectionVariables.get('productSchema')));",
+              "  const valid = validate(pm.response.json());",
+              "  pm.expect(valid, ajv.errorsText(validate.errors)).to.be.true;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/products/prod-1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "products",
+            "prod-1"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "GET /products/prod-999 - Unknown Product Returns 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Unknown product returns 404', function () {",
+              "  pm.response.to.have.status(404);",
+              "  pm.expect(pm.response.json().error).to.eql('Product not found');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/products/prod-999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "products",
+            "prod-999"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "POST /products - Unsupported Method Returns 405",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Unsupported method on /products returns 405 with Allow: GET', function () {",
+              "  pm.response.to.have.status(405);",
+              "  pm.expect(pm.response.headers.get('Allow')).to.include('GET');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/products",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "products"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "response": []
+    }
+  ]
+}

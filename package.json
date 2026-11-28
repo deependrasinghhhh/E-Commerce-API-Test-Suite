@@ -10,5 +10,10 @@
     "bcryptjs": "^3.0.3",
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0",
+    "newman": "^6.2.3",
+    "newman-reporter-htmlextra": "^1.23.1"
   }
 }
